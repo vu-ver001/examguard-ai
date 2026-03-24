@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environment
+venv/
+env/
+.venv/
+ENV/
+
+# Models & Weights (Large files)
+*.pt
+!models/placeholder.txt
+
+# Datasets
+dataset/
+*Phone*Detection.yolov8/
+*Phone Detection.yolov8/
+
+# Logs & Snapshots
+logs/
+snapshots/
+*.csv
+*.mp4
+*.avi
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Temporary files
+serve.py
+bus.jpg
