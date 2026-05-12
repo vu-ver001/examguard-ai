@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../Phone Detection.yolov8"
+		}
+	],
+	"settings": {
+		"git.ignoreLimitWarning": true
+	}
+}

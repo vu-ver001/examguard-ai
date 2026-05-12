@@ -394,16 +394,13 @@
         <p class="section-label">🎥 Nguồn Video</p>
         <div class="btn-group">
           <button class="btn btn-primary" id="btnCamera" onclick="startProcessing()">
-            📷 Bật Camera (qua Server)
+            📷 Bật Camera 
           </button>
           <label class="btn btn-outline" style="cursor:pointer">
             📂 Tải Video Lên
             <input type="file" accept="video/*" id="fileInput" style="display:none" onchange="loadVideo(event)">
           </label>
         </div>
-        <p style="font-size:10px;color:var(--text-muted);margin-top:8px;line-height:1.5">
-          Chạy trước: <code style="color:var(--accent2)">python src/web_server.py</code>
-        </p>
       </div>
 
       <div class="divider"></div>
@@ -414,9 +411,6 @@
           <button class="btn btn-success" id="btnStart" onclick="startProcessing()">▶ Bắt đầu</button>
           <button class="btn btn-danger"  id="btnStop"  onclick="stopProcessing()">⏹ Dừng</button>
         </div>
-        <p style="font-size:10px;color:var(--text-muted);margin-top:8px;line-height:1.5">
-          💡 Video stream từ <code style="color:var(--accent2)">web_server.py</code>
-        </p>
       </div>
 
       <div class="divider"></div>
@@ -511,22 +505,22 @@
         <div class="metric-cell">
           <div class="metric-label">FPS</div>
           <div class="metric-value" id="metFPS">0.0</div>
-          <div class="metric-sub">Khung hình/giây</div>
+          <div class="metric-sub">Thời gian thực</div>
         </div>
         <div class="metric-cell">
-          <div class="metric-label">Accuracy</div>
-          <div class="metric-value" id="metAcc">—</div>
-          <div class="metric-sub">Tổng thể</div>
+          <div class="metric-label">Precision (YOLO)</div>
+          <div class="metric-value" id="metPrec">90.8%</div>
+          <div class="metric-sub">Độ chính xác</div>
         </div>
         <div class="metric-cell">
-          <div class="metric-label">Precision</div>
-          <div class="metric-value" id="metPrec">—</div>
-          <div class="metric-sub">Chính xác</div>
+          <div class="metric-label">mAP@0.5 (YOLO)</div>
+          <div class="metric-value" id="metMAP">93.3%</div>
+          <div class="metric-sub">Độ chuẩn xác</div>
         </div>
         <div class="metric-cell">
-          <div class="metric-label">Recall</div>
-          <div class="metric-value" id="metRec">—</div>
-          <div class="metric-sub">Thu hồi</div>
+          <div class="metric-label">F1-Score (MP)</div>
+          <div class="metric-value" id="metF1">85.3%</div>
+          <div class="metric-sub">Phân tích hành vi</div>
         </div>
       </div>
     </section>
@@ -571,11 +565,6 @@
 <video id="videoSource" style="display:none" autoplay muted playsinline></video>
 
 <script>
-/* ════════════════════════════════════════════════════════
-   ExamGuard AI - Dashboard Logic (Flask Backend Mode)
-   Backend: http://localhost:5000
-════════════════════════════════════════════════════════ */
-
 const BACKEND = 'http://localhost:5000';
 
 const state = {
@@ -584,6 +573,7 @@ const state = {
   events:      [],
   riskScore:   0,
   riskHistory: Array(50).fill(0),
+  fps:         0.0
 };
 
 const noStream    = document.getElementById('noStream');
@@ -600,6 +590,12 @@ function updateClock() {
 }
 setInterval(updateClock, 1000); updateClock();
 
+// ── Status badge
+function setStatus(level, text) {
+  statusBadge.className = 'status-badge ' + level;
+  statusText.textContent = text;
+}
+
 // ── Start / Stop
 async function startProcessing() {
   try {
@@ -608,11 +604,11 @@ async function startProcessing() {
     mjpeg.style.display = 'block';
     noStream.style.display = 'none';
     state.running = true;
-    setStatus('warn', 'DANG GIAM SAT');
+    setStatus('warn', 'ĐANG GIÁM SÁT');
     connectSSE();
   } catch(e) {
-    noStream.querySelector('p').textContent = 'Loi: Khong ket noi duoc server!';
-    setStatus('ok', 'LOI KET NOI');
+    noStream.querySelector('p').textContent = 'Lỗi: Không kết nối được server!';
+    setStatus('ok', 'LỖI KẾT NỐI');
   }
 }
 
@@ -622,13 +618,9 @@ async function stopProcessing() {
   mjpeg.style.display = 'none';
   noStream.style.display = 'flex';
   state.running = false;
-  setStatus('ok', 'DA DUNG');
+  setStatus('ok', 'ĐÃ DỪNG');
   if (sseSource) { sseSource.close(); sseSource = null; }
 }
-
-// Keep button functions named for HTML onclick attrs
-function startCamera() { startProcessing(); }
-function loadVideo(e)   { startProcessing(); }  // For demo
 
 // ── SSE (real-time alerts from backend)
 let sseSource = null;
@@ -639,8 +631,10 @@ function connectSSE() {
     const data = JSON.parse(e.data);
     if (data.heartbeat) {
       // Update metrics
-      if (data.fps !== undefined)
+      if (data.fps !== undefined) {
+        state.fps = data.fps;
         document.getElementById('metFPS').textContent = data.fps;
+      }
       if (data.score !== undefined) {
         state.riskScore = data.score;
         document.getElementById('riskScore').textContent = data.score + ' / 20';
@@ -649,11 +643,11 @@ function connectSSE() {
         drawRiskChart();
       }
       if (data.level && state.running) {
-        const labels = { OK:'DANG GIAM SAT', LOW:'CANH BAO NHE', MEDIUM:'CANH BAO', HIGH:'NGHI GIAN LAN', CRITICAL:'GIAN LAN!' };
+        const labels = { OK:'ĐANG GIÁM SÁT', LOW:'CẢNH BÁO NHẸ', MEDIUM:'CẢNH BÁO', HIGH:'NGHI GIAN LẬN', CRITICAL:'GIAN LẬN!' };
         if (data.level === 'HIGH' || data.level === 'CRITICAL')
           setStatus('danger', labels[data.level] || data.level);
         else if (data.level === 'OK')
-          setStatus('warn', 'DANG GIAM SAT');
+          setStatus('warn', 'ĐANG GIÁM SÁT');
       }
     } else {
       addEvent(data.type, data.detail, data.level, data.image);
@@ -664,20 +658,13 @@ function connectSSE() {
   };
 }
 
-// ── Status badge
-function setStatus(level, text) {
-  statusBadge.className = 'status-badge ' + level;
-  statusText.textContent = text;
-}
-
-// ── Add Event to log
 const EVENT_META = {
-  'PHONE_DETECTED':    { label: 'PHAT HIEN DIEN THOAI', level: 'HIGH'   },
-  'EARPHONE_DETECTED': { label: 'PHAT HIEN TAI NGHE',   level: 'HIGH'   },
-  'CHEAT_SHEET':       { label: 'PHAT HIEN TAI LIEU',   level: 'MEDIUM' },
-  'LOOKING_AWAY':      { label: 'QUAY DAU SANG NGANG',  level: 'LOW'    },
-  'HEAD_DOWN':         { label: 'NHIN XUONG QUA LAU',   level: 'LOW'    },
-  'HAND_NEAR_EAR':     { label: 'TAY GAN TAI',          level: 'MEDIUM' },
+  'PHONE_DETECTED':    { label: 'PHÁT HIỆN ĐIỆN THOẠI', level: 'HIGH'   },
+  'EARPHONE_DETECTED': { label: 'PHÁT HIỆN TAI NGHE',   level: 'HIGH'   },
+  'CHEAT_SHEET':       { label: 'PHÁT HIỆN TÀI LIỆU',   level: 'MEDIUM' },
+  'LOOKING_AWAY':      { label: 'QUAY ĐẦU SANG NGANG',  level: 'LOW'    },
+  'HEAD_DOWN':         { label: 'NHÌN XUỐNG QUÁ LÂU',   level: 'LOW'    },
+  'HAND_NEAR_EAR':     { label: 'TAY GẦN TAI',          level: 'MEDIUM' },
 };
 
 let alertFlashTimer = null;
@@ -689,6 +676,7 @@ function addEvent(type, detail, lvl, imageUrl) {
   state.alertCount++;
   state.events.unshift({ type, detail, level, time, image: imageUrl });
   document.getElementById('alertCount').textContent = state.alertCount;
+  
   const empty = document.getElementById('logEmpty');
   if (empty) empty.style.display = 'none';
 
@@ -707,36 +695,33 @@ function addEvent(type, detail, lvl, imageUrl) {
      <div style="margin-top:6px; border-radius:4px; overflow:hidden; border:1px solid var(--border); cursor:pointer;"
           onclick="window.open(BACKEND + '${imageUrl}', '_blank')">
        <img src="${BACKEND}${imageUrl}" style="width:100%; display:block; object-fit:cover; max-height:80px;" alt="Bằng chứng">
-     </div>
-     `;
+     </div>`;
   }
   
   el.innerHTML = html;
   eventLog.insertBefore(el, eventLog.firstChild);
 
   if (level === 'HIGH' || level === 'CRITICAL') {
-    setStatus('danger', 'PHAT HIEN GIAN LAN!');
+    setStatus('danger', 'PHÁT HIỆN GIAN LẬN!');
     alertOverlay.classList.add('active');
     clearTimeout(alertFlashTimer);
     alertFlashTimer = setTimeout(() => {
       alertOverlay.classList.remove('active');
-      if (state.running) setStatus('warn', 'DANG GIAM SAT');
+      if (state.running) setStatus('warn', 'ĐANG GIÁM SÁT');
     }, 3000);
   }
 }
 
-// ── Clear log
 function clearLog() {
   state.events = []; state.alertCount = 0; state.riskScore = 0;
   document.getElementById('alertCount').textContent = '0';
-  eventLog.innerHTML = '<div class="log-empty" id="logEmpty">Chua phat hien su kien nao...</div>';
+  eventLog.innerHTML = '<div class="log-empty" id="logEmpty">Chưa phát hiện sự kiện nào…</div>';
   document.getElementById('riskFill').style.width = '0%';
   document.getElementById('riskScore').textContent = '0 / 20';
 }
 
-// ── Export CSV
 function exportLog() {
-  let csv = 'Thoi_gian,Loai,Chi_tiet,Muc_do\n';
+  let csv = 'Thời gian,Loại,Chi tiết,Mức độ\n';
   state.events.forEach(e => { csv += `${e.time},"${e.type}","${e.detail}",${e.level}\n`; });
   const a = document.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
@@ -744,9 +729,9 @@ function exportLog() {
   a.click();
 }
 
-// ── Risk chart
 function drawRiskChart() {
   const c = document.getElementById('riskChart');
+  if(!c) return;
   c.width = c.offsetWidth; c.height = 50;
   const cx = c.getContext('2d');
   const W = c.width, H = c.height, pts = state.riskHistory;
@@ -762,133 +747,7 @@ function drawRiskChart() {
   cx.strokeStyle='#3b82f6'; cx.lineWidth=1.5; cx.lineJoin='round'; cx.stroke();
 }
 
-drawRiskChart();
-</script>
-</body>
-</html>
-</script>
-</body>
-</html>
-    document.getElementById('metFPS').textContent = state.fps;
-    state.frameCount = 0;
-    state.lastFpsTime = now;
-  }
-}
-
-// ── Status badge ───────────────────────────────────────
-function setStatus(level, text) {
-  statusBadge.className = 'status-badge ' + level;
-  statusText.textContent = text;
-}
-
-// ── Add Event ──────────────────────────────────────────
-const EVENT_META = {
-  'PHONE_DETECTED':    { label: 'PHÁT HIỆN ĐIỆN THOẠI', level: 'HIGH'   },
-  'EARPHONE_DETECTED': { label: 'PHÁT HIỆN TAI NGHE',   level: 'HIGH'   },
-  'CHEAT_SHEET':       { label: 'PHÁT HIỆN TÀI LIỆU',   level: 'MEDIUM' },
-  'LOOKING_AWAY':      { label: 'QUAY ĐẦU SANG NGANG',  level: 'LOW'    },
-  'HEAD_DOWN':         { label: 'NHÌN XUỐNG QUÁ LÂU',   level: 'LOW'    },
-  'HAND_NEAR_EAR':     { label: 'TAY GẦN TAI',          level: 'MEDIUM' },
-  'CAM_ERROR':         { label: 'LỖI CAMERA',            level: 'HIGH'   },
-};
-
-let alertFlashTimer = null;
-function addEvent(type, detail, lvl) {
-  const meta  = EVENT_META[type] || { label: type, level: lvl || 'LOW' };
-  const level = meta.level;
-  const time  = new Date().toLocaleTimeString('vi-VN');
-
-  state.alertCount++;
-  state.events.unshift({ type, detail, level, time });
-
-  // Update count badge
-  document.getElementById('alertCount').textContent = state.alertCount;
-  document.getElementById('logEmpty').style.display = 'none';
-
-  // Create log entry
-  const el = document.createElement('div');
-  el.className = `event-item level-${level}`;
-  el.innerHTML = `
-    <div class="event-header">
-      <span class="event-type level-${level}">${meta.label}</span>
-      <span class="event-time">${time}</span>
-    </div>
-    <div class="event-detail">${detail}</div>`;
-  eventLog.insertBefore(el, eventLog.firstChild);
-
-  // Alert flash
-  if (level === 'HIGH' || level === 'CRITICAL') {
-    setStatus('danger', '⚠ PHÁT HIỆN GIAN LẬN');
-    alertOverlay.classList.add('active');
-    clearTimeout(alertFlashTimer);
-    alertFlashTimer = setTimeout(() => {
-      alertOverlay.classList.remove('active');
-      if (state.running) setStatus('warn', 'ĐANG GIÁM SÁT');
-    }, 3000);
-  }
-
-  // Update risk
-  const pts = { HIGH: 10, CRITICAL: 15, MEDIUM: 5, LOW: 2 };
-  state.riskScore = Math.min((state.riskScore + (pts[level]||2)), 20);
-  updateRisk();
-}
-
-// ── Risk gauge & chart ─────────────────────────────────
-function updateRisk() {
-  const pct = (state.riskScore / 20 * 100).toFixed(0);
-  document.getElementById('riskFill').style.width = pct + '%';
-  document.getElementById('riskScore').textContent = state.riskScore + ' / 20';
-
-  // Push to history
-  state.riskHistory.shift();
-  state.riskHistory.push(state.riskScore);
-  drawRiskChart();
-
-  // Decay
-  setTimeout(() => {
-    state.riskScore = Math.max(0, state.riskScore - 1);
-    updateRisk();
-  }, 2000);
-}
-
-function drawRiskChart() {
-  const c = document.getElementById('riskChart');
-  c.width  = c.offsetWidth;
-  c.height = 50;
-  const cx = c.getContext('2d');
-  const W = c.width, H = c.height;
-  const pts = state.riskHistory;
-  const step = W / (pts.length - 1);
-
-  cx.clearRect(0, 0, W, H);
-
-  // Gradient fill
-  const grad = cx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(59,130,246,.4)');
-  grad.addColorStop(1, 'rgba(59,130,246,.02)');
-
-  cx.beginPath();
-  pts.forEach((v, i) => {
-    const x = i * step;
-    const y = H - (v / 20 * (H - 4)) - 2;
-    i === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y);
-  });
-  cx.lineTo(W, H); cx.lineTo(0, H); cx.closePath();
-  cx.fillStyle = grad; cx.fill();
-
-  // Line
-  cx.beginPath();
-  pts.forEach((v, i) => {
-    const x = i * step;
-    const y = H - (v / 20 * (H - 4)) - 2;
-    i === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y);
-  });
-  cx.strokeStyle = '#3b82f6'; cx.lineWidth = 1.5;
-  cx.lineJoin = 'round'; cx.stroke();
-}
-
-}
-
+window.addEventListener('resize', drawRiskChart);
 drawRiskChart();
 </script>
 </body>

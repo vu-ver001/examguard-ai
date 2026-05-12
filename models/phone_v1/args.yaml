@@ -1,6 +1,6 @@
 task: detect
 mode: train
-model: yolov8n.pt
+model: C:\Users\T14s Gen 3\Downloads\cheating-detection\cheating-detection\models\phone_v1\weights\last.pt
 data: C:\Users\T14s Gen 3\Downloads\cheating-detection\cheating-detection\dataset\phone_detection\data.yaml
 epochs: 80
 time: null
@@ -11,7 +11,7 @@ save: true
 save_period: 20
 cache: false
 device: cpu
-workers: 2
+workers: 0
 project: C:\Users\T14s Gen 3\Downloads\cheating-detection\cheating-detection\models
 name: phone_v1
 exist_ok: false
@@ -24,7 +24,7 @@ single_cls: false
 rect: false
 cos_lr: false
 close_mosaic: 10
-resume: false
+resume: C:\Users\T14s Gen 3\Downloads\cheating-detection\cheating-detection\models\phone_v1\weights\last.pt
 amp: true
 fraction: 1.0
 profile: false
@@ -77,7 +77,7 @@ momentum: 0.937
 weight_decay: 0.0005
 warmup_epochs: 3
 warmup_momentum: 0.8
-warmup_bias_lr: 0.1
+warmup_bias_lr: 0.0
 box: 7.5
 cls: 0.5
 dfl: 1.5

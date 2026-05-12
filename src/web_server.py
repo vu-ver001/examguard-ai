@@ -41,7 +41,7 @@ state = AppState()
 
 # ── Detection thread ───────────────────────────────────────
 def detection_thread():
-    detector = YOLODetector(use_custom_model=False)
+    detector = YOLODetector(use_custom_model=True)
     analyzer = MediaPipeAnalyzer()
     fusion   = FusionEngine()
     logger   = AlertLogger()
